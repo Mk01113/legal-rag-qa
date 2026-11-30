@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LegalRAG · 法条问答</title>
+<style>
+  :root {
+    --bg: #f7f8fa;
+    --card: #ffffff;
+    --ink: #1f2329;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --brand: #2563eb;
+    --brand-soft: #eff4ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.65;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 40px 20px 80px; }
+  header h1 { margin: 0 0 6px; font-size: 26px; }
+  header p { margin: 0 0 28px; color: var(--muted); font-size: 14px; }
+  .search {
+    display: flex; gap: 10px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.04);
+  }
+  .search input {
+    flex: 1; border: 0; outline: 0; font-size: 16px;
+    padding: 10px 12px; background: transparent; color: var(--ink);
+  }
+  .search button {
+    border: 0; border-radius: 10px; padding: 10px 22px;
+    background: var(--brand); color: #fff; font-size: 15px;
+    cursor: pointer; white-space: nowrap;
+  }
+  .search button:disabled { opacity: .55; cursor: not-allowed; }
+  .examples { margin: 14px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .examples button {
+    border: 1px solid var(--line); background: #fff; color: var(--muted);
+    border-radius: 999px; padding: 6px 14px; font-size: 13px; cursor: pointer;
+  }
+  .examples button:hover { border-color: var(--brand); color: var(--brand); }
+  .status { margin: 22px 0 0; font-size: 14px; color: var(--muted); min-height: 22px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 22px 24px; margin-top: 16px;
+  }
+  .card h2 {
+    margin: 0 0 12px; font-size: 13px; letter-spacing: .04em;
+    text-transform: uppercase; color: var(--muted); font-weight: 600;
+  }
+  .answer { font-size: 16px; white-space: pre-wrap; }
+  .cites { margin: 16px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .cites span {
+    background: var(--brand-soft); color: var(--brand);
+    border-radius: 999px; padding: 4px 12px; font-size: 13px;
+  }
+  .rewrite { color: var(--muted); font-size: 14px; }
+  .rewrite code {
+    background: #f3f4f6; border-radius: 6px; padding: 2px 8px; color: var(--ink);
+  }
+  ol.docs { margin: 0; padding-left: 22px; }
+  ol.docs li { margin-bottom: 14px; }
+  .doc-head { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+  .doc-head b { font-weight: 600; }
+  .score { color: var(--muted); white-space: nowrap; font-size: 13px; }
+  .doc-text { margin: 4px 0 0; color: #4b5563; font-size: 14px; }
+  .empty { color: var(--muted); font-size: 14px; }
+  .error { color: #b91c1c; }
+  .modal-mask {
+    position: fixed; inset: 0; background: rgba(17,24,39,.45);
+    display: none; align-items: center; justify-content: center; z-index: 10;
+  }
+  .modal-mask.show { display: flex; }
+  .modal {
+    background: #fff; border-radius: 14px; padding: 28px 32px;
+    font-size: 15px; display: flex; align-items: center; gap: 12px;
+  }
+  .spin {
+    width: 18px; height: 18px; border: 2px solid #dbeafe;
+    border-top-color: var(--brand); border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>LegalRAG · 法条问答</h1>
+    <p>基于 1563 条真实法条的检索增强问答，答案附带条款引用。仅供学习研究，不构成法律意见。</p>
+  </header>
+
+  <form class="search" id="form">
+    <input id="q" placeholder="用大白话问一个法律问题，例如：公司拖着工资不发我能直接辞职吗？" autocomplete="off" />
+    <button id="send" type="submit">提问</button>
+  </form>
+
+  <div class="examples" id="examples">
+    <button type="button">试用期辞职要提前多久说？</button>
+    <button type="button">公司不交社保，我能主张什么？</button>
+    <button type="button">周末加班不给调休也不给钱，违法吗？</button>
+    <button type="button">劳动合同到期公司不续签，有补偿吗？</button>
+  </div>
+
+  <div class="status" id="status"></div>
+  <div id="result"></div>
+</div>
+
+<div class="modal-mask" id="mask">
+  <div class="modal"><div class="spin"></div><span id="maskText">正在检索法条并生成答案…</span></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const mask = $("mask"), maskText = $("maskText");
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+
+async function ask(question) {
+  if (!question.trim()) return;
+  $("status").textContent = "";
+  $("result").innerHTML = "";
+  mask.classList.add("show");
+  maskText.textContent = "正在检索法条并生成答案…";
+  $("send").disabled = true;
+
+  try {
+    const res = await fetch("/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, k: 5, rewrite: true }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || `请求失败 (${res.status})`);
+
+    let html = "";
+    if (data.rewritten_query && data.rewritten_query !== question) {
+      html += `<div class="card"><h2>检索式（口语 → 术语）</h2>
+        <div class="rewrite"><code>${esc(data.rewritten_query)}</code></div></div>`;
+    }
+    html += `<div class="card"><h2>答案</h2>
+      <div class="answer">${esc(data.answer || "（无答案）")}</div>
+      ${data.citations && data.citations.length
+        ? `<div class="cites">${data.citations.map((c) => `<span>${esc(c)}</span>`).join("")}</div>`
+        : `<div class="empty">本次回答没有引用条文</div>`}
+    </div>`;
+
+    html += `<div class="card"><h2>检索到的条文（Top ${data.retrieved.length}）</h2>`;
+    if (!data.retrieved.length) {
+      html += `<div class="empty">没有检索到相关条文</div>`;
+    } else {
+      html += `<ol class="docs">${data.retrieved.map((d) => `
+        <li>
+          <div class="doc-head"><b>${esc(d.citation)}</b><span class="score">相似度 ${d.score}</span></div>
+          <div class="doc-text">${esc(d.text)}</div>
+        </li>`).join("")}</ol>`;
+    }
+    html += `</div>`;
+    $("result").innerHTML = html;
+  } catch (e) {
+    $("status").innerHTML = `<span class="error">出错了：${esc(e.message)}</span>`;
+  } finally {
+    mask.classList.remove("show");
+    $("send").disabled = false;
+  }
+}
+
+$("form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  ask($("q").value);
+});
+$("examples").addEventListener("click", (e) => {
+  if (e.target.tagName === "BUTTON") {
+    $("q").value = e.target.textContent;
+    ask(e.target.textContent);
+  }
+});
+</script>
+</body>
+</html>

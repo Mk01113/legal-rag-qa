@@ -1,0 +1,12 @@
+# 当前 scripts/ 下已接入本地 embedding 检索链路。
+# 安装（Windows PowerShell）：
+#   .\.venv\Scripts\Activate.ps1
+#   pip install sentence-transformers -i https://pypi.tuna.tsinghua.edu.cn/simple
+#   # torch 会自动作为依赖装上；如需指定 CPU 版：
+#   # pip install torch --index-url https://download.pytorch.org/whl/cpu
+#
+# 国内下载模型前先设镜像：
+#   $env:HF_ENDPOINT = "https://hf-mirror.com"
+
+sentence-transformers>=6.0
+numpy>=1.24

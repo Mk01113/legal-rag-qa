@@ -1,0 +1,10 @@
+{"id": "law-0001", "retrieved_doc_ids": ["doc_ldht_38", "doc_ldht_37", "doc_ldht_46", "doc_ldht_39", "doc_ldht_36"], "citations": ["《劳动合同法》第三十八条", "《劳动合同法》第三十七条"], "answer_correct": 1}
+{"id": "law-0002", "retrieved_doc_ids": ["doc_ldht_37", "doc_ldht_19", "doc_ldht_20"], "citations": ["《劳动合同法》第三十七条"], "answer_correct": 1}
+{"id": "law-0003", "retrieved_doc_ids": ["doc_ldht_37", "doc_mfd_188", "doc_mfd_192"], "citations": ["《民法典》第一百八十八条"], "answer_correct": 1}
+{"id": "law-0004", "retrieved_doc_ids": ["doc_ldht_37", "doc_ldht_19", "doc_ldht_20"], "citations": ["《劳动合同法》第三十七条"], "answer_correct": 0.5}
+{"id": "law-0005", "retrieved_doc_ids": ["doc_placeholder_05", "doc_shbz_58", "doc_ldht_38"], "citations": ["《社会保险法》第五十八条"], "answer_correct": 0.5}
+{"id": "law-0006", "retrieved_doc_ids": ["doc_ldht_23", "doc_placeholder_06", "doc_ldht_25"], "citations": ["《劳动合同法》第二十三条"], "answer_correct": 1}
+{"id": "law-0007", "retrieved_doc_ids": ["doc_ldht_47", "doc_placeholder_07", "doc_ldht_40"], "citations": ["《劳动合同法》第八十七条"], "answer_correct": 0}
+{"id": "law-0008", "retrieved_doc_ids": ["doc_placeholder_08", "doc_ldf_44", "doc_ldht_31"], "citations": ["《劳动法》第四十四条"], "answer_correct": 1}
+{"id": "law-0009", "retrieved_doc_ids": ["doc_mfd_490", "doc_ldht_10", "doc_ldht_16"], "citations": ["《劳动合同法》第十条"], "answer_correct": 0}
+{"id": "law-0010", "retrieved_doc_ids": ["doc_placeholder_10", "doc_ldht_46", "doc_ldht_47"], "citations": ["《劳动合同法》第四十六条"], "answer_correct": 1}

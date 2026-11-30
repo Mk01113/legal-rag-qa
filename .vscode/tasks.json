@@ -1,0 +1,61 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "校验评估集",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": ["scripts/check_dataset.py", "data/eval/sample.jsonl"],
+      "problemMatcher": [],
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "跑评估指标",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "scripts/eval.py",
+        "--gold", "data/eval/sample.jsonl",
+        "--pred", "data/eval/sample_predictions.jsonl",
+        "--k", "10"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "构建索引",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": ["scripts/build_index.py", "--corpus", "data/corpus/sample_corpus.jsonl"],
+      "options": {
+        "env": {
+          "HF_ENDPOINT": "https://hf-mirror.com",
+          "HF_HOME": "${workspaceFolder}/.hf-cache",
+          "HF_HUB_DISABLE_SYMLINKS_WARNING": "1"
+        }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "真实检索",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "scripts/retrieve.py",
+        "--eval", "data/eval/sample.jsonl",
+        "--k", "10",
+        "--out", "data/eval/pred_retrieval.jsonl"
+      ],
+      "options": {
+        "env": {
+          "HF_ENDPOINT": "https://hf-mirror.com",
+          "HF_HOME": "${workspaceFolder}/.hf-cache",
+          "HF_HUB_DISABLE_SYMLINKS_WARNING": "1"
+        }
+      },
+      "problemMatcher": []
+    }
+  ]
+}
