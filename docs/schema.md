@@ -2,7 +2,7 @@
 
 ## 1. 为什么要自己设计 schema
 
-公开的中文法律 QA 数据集，标注粒度、问法、引用规范都和你要跑的任务对不上。评估集必须**由你定义什么算「对」**，否则指标没法比较，面试也讲不清。
+公开的中文法律 QA 数据集，标注粒度、问法、引用规范往往与本任务不匹配。评估集必须**明确定义什么算「对」**，否则指标无法比较，结论也无从复现。
 
 ## 2. 一行一条，JSONL 格式
 
@@ -16,7 +16,7 @@
 | `question` | string | ✅ | 用户真实口吻提问，别写成法条标题 |
 | `answer` | string | ✅ | 标准答案（人工撰写，可含概括） |
 | `citations` | string[] | ✅ | 标准引用，如 `["《劳动合同法》第三十七条"]` |
-| `gold_doc_ids` | string[] | ✅ | 检索黄金文档 ID，与你的法规库 ID 对应 |
+| `gold_doc_ids` | string[] | ✅ | 检索黄金文档 ID，与法规库中的 doc_id 对应 |
 | `difficulty` | enum | ✅ | `easy` / `medium` / `hard` |
 | `question_type` | enum | ✅ | `single_hop` / `multi_hop` / `comparison` / `numeric` |
 | `requires_decomposition` | bool | ✅ | 是否需要拆子问题，用来验证拆解模块的价值 |

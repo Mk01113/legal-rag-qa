@@ -1,211 +1,202 @@
-# LegalRAG · 中文法规领域的 Agentic RAG 问答系统
+# LegalRAG · 中文法律法规 RAG 问答系统
 
-> 面向中文法律法规的检索增强问答：给出答案，并标注条款出处；配一套可复现的量化评估。
+基于检索增强生成（Retrieval-Augmented Generation）的中文法律问答系统。输入一个口语化的法律问题，系统从真实法条库中检索相关条款，生成带**条文引用**的答案，并配套一套可复现的量化评估。
 
-**状态：骨架（Skeleton）** — 本项目是为你按「AI 算法实习」方向定制的脚手架。
+- 语料：1563 条现行法条（劳动合同法 / 民法典 / 劳动法 / 社会保险法），来自[国家法律法规数据库](https://flk.npc.gov.cn)
+- 检索：`bge-small-zh-v1.5` 向量检索 + LLM 查询改写
+- 生成：DeepSeek（OpenAI 兼容接口）
+- 评估：60 条自建评估集，Recall / MRR / Citation / 答案正确率
 
-> ⚠️ 所有 `<!-- TODO -->` 和 `xx` 都是占位，**必须用你实测的数字替换**。简历和面试里出现没跑过的数字，一问就穿帮。
-
----
-
-## 0. 一句话介绍
-
-用户提出一个具体的法律问题（如「公司拖欠工资还能不能直接辞职」），系统从法规库检索相关条款，必要时把问题拆成子问题做多跳检索，最后生成**带条款引用**的答案；系统在自建的 500 条评估集上给出检索召回、引用准确、答案正确、延迟等指标。
+> 本项目仅供学习研究，输出不构成法律意见。
 
 ---
 
-## 1. 为什么做这个（面试必问，写清楚）
+## 功能特性
 
-- **真实问题**：<!-- TODO 一句话，谁在什么场景下痛。例：劳动者/小微企业咨询法规时，通用模型答案不给出处，且会编造条文 -->
-- **现有方案的不足**：
-  - 通用大模型：<!-- TODO 易幻觉、无法溯源 -->
-  - 朴素 RAG：<!-- TODO 单跳检索，遇到「要不要+怎么办」这类复合问题召回不全 -->
-- **我的切入点**：<!-- TODO 例如：问题拆解 + 重排序 + 引用校验 -->
+- **语义检索**：把口语问题编码为向量，从法条库中召回相关条款
+- **查询改写**：检索前用 LLM 将「拖着工资不发」这类口语改写成「未及时足额支付劳动报酬」等法律术语，显著提升召回
+- **带引用生成**：答案强制标注条款出处，便于核对
+- **可复现评估**：自建评估集 + 完整指标脚本，每个中间产物都落盘
+- **命令行 + Web 双入口**：既可以用脚本批量跑，也可以打开网页直接问
 
----
+## 快速开始
 
-## 2. 系统设计
+### 环境要求
 
-### 2.1 流程
+- Python 3.10+
+- Windows / Linux / macOS
+- 一个 DeepSeek API Key（[申请地址](https://platform.deepseek.com)，跑完全套评估约几毛钱）
 
-```
-用户问题
-  └─> [1] 问题改写 / 子问题拆解
-        └─> [2] 向量检索 Top-K（法规库）
-              └─> [3] Reranker 重排序
-                    └─> [4] 生成（带引用）
-                          └─> [5] 引用校验（答句中的条款是否真在上下文中）
-```
+### 安装
 
-### 2.2 baseline vs 改进版
+```bash
+git clone <本仓库地址>
+cd legal-rag-qa
 
-| 版本 | 检索 | 生成 | 说明 |
-|---|---|---|---|
-| baseline | 单跳向量检索 Top-5 | prompt 直出 | 最朴素的 RAG |
-| 改进版 | 子问题拆解 + 双路检索，合并后重排 | 强制引用格式 | 你的主方案 |
+python -m venv .venv
+# Windows
+.venv\Scripts\activate.ps1
+# Linux / macOS
+source .venv/bin/activate
 
-<!-- TODO 把「双路」「合并」这些词替换成你实际做的做法 -->
-
-### 2.3 数据与评估集
-
-- **法规库来源**：<!-- TODO 例：国家法律法规数据库（flk.npc.gov.cn）公开条文，注意仅用于研究，注明来源与采集日期 -->
-- **评估集**：`data/eval/sample.jsonl`，共 **xx** 条，字段设计见 [`docs/schema.md`](docs/schema.md)
-- **为什么自建评估集**：<!-- TODO 公开的中文法律 QA 数据不适合本任务（如覆盖粒度不同）；自建才能对准「要不要+怎么办」的复合问法 -->
-
----
-
-## 3. 评估结果
-
-> 当前进度：检索 + 生成全链路已跑通（1563 条真实法条 / bge-small-zh-v1.5 / deepseek-chat）。以下为真实基线。
-
-| 指标 | baseline（单跳向量检索） | 改进版（+Query 改写） | 变化 |
-|---|---|---|---|
-| Recall@5 | 0.6639 | **0.8472** | +0.1833 |
-| Recall@10 | 0.7889 | **0.8722** | +0.0833 |
-| MRR@10 | 0.5668 | **0.7228** | +0.1560 |
-| 引用准确率（Citation P） | 0.4833 | 0.4886 | +0.0053 |
-| 引用召回率（Citation R） | 0.6639 | **0.8472** | +0.1833 |
-| 答案正确率 | 0.6500 | **0.8333** | +0.1833 |
-| 延迟 P50 / P99 | 未测 | 未测 | — |
-
-> 评估集：**60 条**（10 条人工撰写 + 50 条 LLM 生成后人工校准术语密度）。
-> 答案正确率由 LLM-as-judge 标注，并人工抽查 12 条核对。样本量仍偏小，指标有 ±5% 量级波动。
-
-> 改进手段：检索前用 LLM 把口语问题改写为法律术语检索式（如「拖着工资不发」→「未及时足额支付劳动报酬」）。改写只作用于检索，生成阶段仍用原问题。
-> 剩余失败点：`law-0009`（空白劳动合同）改写后仍未召回第 10/16/82 条，`law-0001` 的第 38 条只进了 top-10 未进 top-5。
-
-> 注：10 条里 4 条未检索到标准条文，导致模型按规则回答「依据现有条文无法确定」。这是检索的锅，不是生成的锅——也正是后续「Query 改写 + 混合检索 + Reranker」要解决的。
-
-### 3.1 指标定义
-
-- **Recall@K**：标准答案对应条款中，被检索进 Top-K 的比例
-- **MRR@K**：第一个命中条款排名倒数的均值
-- **Citation P/R**：生成答案引用的条款里，有多少是真·标准引用 / 标准引用被覆盖了多少
-- **答案正确率**：人工或 LLM-as-judge 按评分标准判定（标准见 `docs/schema.md`）
-
----
-
-## 4. 消融实验
-
-| 方案 | Recall@5 | Recall@10 | MRR@10 | 答案正确率 | 结论 |
-|---|---|---|---|---|---|
-| baseline：单跳向量检索 | 0.4333 | 0.5333 | 0.2694 | 0.5000 | —（10 条小样本） |
-| + Query 改写 | **0.7500** | 0.7500 | **0.6950** | **0.7500** | 显著有效，检索与答案双升（10 条） |
-| + Query 改写 + 混合检索（BM25） | 0.6417 | **0.9000** | 0.6476 | 未测 | 召回更全，但 top-5 排序变差（10 条） |
-| + 改写 + 混合 + Reranker | 0.5667 | 0.7750 | 0.6167 | 未测 | 负结果：reranker 反而打乱排序（10 条） |
-
-> 消融实验是在 10 条早期样本上做的初步结论，方向可信、绝对值待 60 条复验。
-
-> Reranker 试了两种查询写法（原问题 / 改写式），都不如纯改写向量，暂不采用。换更大 reranker 之前，先把评估集扩到 50 条再判断，避免在 10 条样本上过拟合。
-
----
-
-## 5. 失败案例分析（这一节面试官很爱看）
-
-| 案例 ID | 问的是什么 | 错在哪 | 原因分析 | 我会怎么修 |
-|---|---|---|---|---|
-| law-xxxx | <!-- TODO --> | <!-- TODO --> | <!-- TODO --> | <!-- TODO --> |
-
-> 有诚实的失败分析，比全是漂亮数字可信得多。
-
----
-
-## 6. 快速开始
-
-```powershell
-# 0. 激活虚拟环境（Windows PowerShell）
-.\.venv\Scripts\Activate.ps1
-
-# 1. 校验评估集格式
-python scripts/check_dataset.py data/eval/sample.jsonl
-
-# 2. 用示例预测结果跑一遍评估（验证链路通）
-python scripts/eval.py --gold data/eval/sample.jsonl `
-                       --pred data/eval/sample_predictions.jsonl --k 10
-
-# 3. 构建向量索引（国内网络先设模型镜像）
-$env:HF_ENDPOINT = "https://hf-mirror.com"
-python scripts/build_index.py --corpus data/corpus/sample_corpus.jsonl
-
-# 4. 真实检索 + 只看检索指标
-python scripts/retrieve.py --eval data/eval/sample.jsonl --k 10 `
-                           --out data/eval/pred_retrieval.jsonl
-python scripts/eval.py --gold data/eval/sample.jsonl `
-                       --pred data/eval/pred_retrieval.jsonl `
-                       --k 10 --retrieval-only
+pip install -r requirements.txt
 ```
 
-### Web 版（本地）
+> 国内网络下载模型前建议设置镜像：
+> Windows: `$env:HF_ENDPOINT="https://hf-mirror.com"`；
+> Linux/macOS: `export HF_ENDPOINT=https://hf-mirror.com`
 
-```powershell
-.\.venv\Scripts\python.exe web\main.py
+### 配置
+
+复制 `.env.example` 为 `.env`，填入自己的 Key：
+
+```
+DEEPSEEK_API_KEY=sk-your-key
+DEEPSEEK_BASE_URL=https://api.deepseek.com
+DEEPSEEK_MODEL=deepseek-chat
+```
+
+### 命令行问答
+
+```bash
+python scripts/ask.py "公司不交社保，我能主张什么"
+```
+
+输出包含：改写后的检索式、检索到的条文（带相似度）、答案、引用。
+
+### Web 界面
+
+```bash
+python web/main.py
 # 浏览器打开 http://127.0.0.1:8000
 ```
 
-页面包含：输入框、示例问题、改写后的检索式、答案与引用、检索到的 Top-5 条文。
+### 跑评估
 
-> 上面两步不需要任何依赖，纯标准库就能跑通，先确保评估链路是对的。
+```bash
+# 检索（无需 API Key）
+python scripts/retrieve.py --eval data/eval/law_eval_60.jsonl --k 10
+python scripts/eval.py --gold data/eval/law_eval_60.jsonl \
+    --pred data/eval/pred_retrieval.jsonl --k 10 --retrieval-only
 
-<!-- TODO 之后补：真实系统的启动方式、依赖安装、索引构建 -->
+# 完整问答
+python scripts/generate.py --limit 1
+```
 
----
+## 系统架构
 
-## 7. 项目结构
+```
+问题 ──[LLM 改写]──> 法律术语检索式 ──[embedding]──> 查询向量
+                                                      │
+法条语料 ──[embedding]──> 向量库 ──[余弦相似度]──> Top-K 条文
+                                                      │
+                              问题 + Top-K 条文 ──[LLM]──> 答案 + 引用
+                                                      │
+                                                [eval] 指标计算
+```
+
+关键设计：**改写只作用于检索，不作用于生成**。生成阶段喂给模型的是用户原问题，避免改写引入的语义偏差污染答案。
+
+## 评估结果
+
+评估集 60 条（10 条人工撰写 + 50 条 LLM 生成后人工校准术语密度），覆盖劳动合同法、劳动法、社会保险法、民法典四部法律。
+
+| 指标 | baseline（单跳向量检索） | + Query 改写 | 变化 |
+|---|---|---|---|
+| Recall@5 | 0.6639 | **0.8472** | +18.3pp |
+| Recall@10 | 0.7889 | **0.8722** | +8.3pp |
+| MRR@10 | 0.5668 | **0.7228** | +15.6pp |
+| Citation P | 0.4833 | 0.4886 | +0.5pp |
+| Citation R | 0.6639 | **0.8472** | +18.3pp |
+| Answer Accuracy | 0.6500 | **0.8333** | +18.3pp |
+
+答案正确率由 LLM-as-judge 标注，并人工抽查 12 条核对。样本量偏小，指标存在 ±5% 量级波动。
+
+### 消融实验
+
+| 方案 | Recall@5 | Recall@10 | MRR@10 | 结论 |
+|---|---|---|---|---|
+| baseline：单跳向量检索 | 0.4333 | 0.5333 | 0.2694 | — |
+| + Query 改写 | **0.7500** | 0.7500 | **0.6950** | 显著有效 |
+| + 混合检索（BM25） | 0.6417 | **0.9000** | 0.6476 | 召回更全，但 top-5 排序变差 |
+| + Reranker（bge-reranker-base） | 0.5667 | 0.7750 | 0.6167 | 负结果：reranker 反而打乱排序 |
+
+> 消融实验基于早期 10 条样本，方向可信，绝对值待更大样本复验。
+
+### 失败案例
+
+| 案例 | 现象 | 原因 |
+|---|---|---|
+| 「公司让我签空白劳动合同有风险吗」 | 改写后仍召回不到第 10/16/82 条，模型回答「依据现有条文无法确定」 | 法条中无「空白合同」一词，语义与字面都难匹配 |
+| 「公司拖着工资不发我能直接辞职吗」 | 第 38 条只进 Top-10、未进 Top-5 | 召回到了但排序不够靠前 |
+| 混合检索 | Recall@10 提升到 0.90，但 MRR 和 top-5 下降 | BM25 把正确条文推进了候选池，但打乱了排序 |
+| Reranker | 精排后所有指标不升反降 | 小候选池（20 条）上 cross-encoder 判断不稳定 |
+
+## 数据
+
+`data/corpus/laws_corpus.jsonl` 收录四部法律的现行条文，共 1563 条，字段：
+
+```json
+{"doc_id": "doc_ldht_37", "law": "中华人民共和国劳动合同法", "article_no": 37,
+ "citation": "《中华人民共和国劳动合同法》第37条", "text": "第三十七条　..."}
+```
+
+数据可通过 `python scripts/fetch_laws.py` 重新抓取（含对官方接口的完整处理：法律检索、详情、签名下载、docx 解析）。
+
+## 项目结构
 
 ```
 legal-rag-qa/
 ├── README.md
+├── PROJECT_GUIDE.md           # 完整项目说明（原理、开发过程、取舍）
+├── GETTING_STARTED.md         # 详细上手清单
 ├── requirements.txt
-├── .vscode/                   # VS Code 工程配置（调试/任务/扩展推荐）
-├── .venv/                     # 虚拟环境（不入库）
-├── docs/
-│   └── schema.md              # 评估集字段与评分标准
+├── .env.example
+├── .vscode/                   # 调试 / 任务 / 扩展推荐
+├── docs/schema.md             # 评估集字段与评分标准
 ├── data/
-│   ├── corpus/
-│   │   ├── sample_corpus.jsonl     # 20 条小样例（快速验证链路）
-│   │   └── laws_corpus.jsonl       # 1563 条真实法条
-│   ├── raw/                        # 抓取的原始 docx（不入库）
-│   ├── index/                      # 向量索引（1563×512）
-│   └── eval/
-│       ├── law_eval_60.jsonl       # 主评估集（60 条）
-│       ├── sample.jsonl            # 早期 10 条小样本
-│       └── pred_*.jsonl            # 各阶段检索/生成/评估结果
+│   ├── corpus/                # 法条语料
+│   ├── index/                 # 向量索引（1563×512）
+│   └── eval/                  # 评估集与各阶段结果
 ├── web/
-│   ├── main.py                # FastAPI 后端（/ask 接口）
+│   ├── main.py                # FastAPI 后端
 │   └── static/index.html      # 前端页面
 └── scripts/
-    ├── fetch_laws.py          # 从 flk.npc.gov.cn 抓取法规条文
+    ├── fetch_laws.py          # 抓取法规条文
     ├── build_index.py         # 语料 -> 向量索引
-    ├── rewrite_queries.py     # 口语问题 -> 法律术语检索式
-    ├── retrieve.py            # 查询 -> Top-K 检索
+    ├── rewrite_queries.py     # 口语问题 -> 法律术语
+    ├── retrieve.py            # 向量检索 Top-K
     ├── retrieve_hybrid.py     # 向量 + BM25 混合检索（实验）
     ├── rerank.py              # cross-encoder 精排（实验，负结果）
-    ├── generate.py            # 调 DeepSeek 生成答案+引用
+    ├── generate.py            # LLM 生成答案与引用
     ├── ask.py                 # 单问题问答 CLI
-    ├── judge.py               # LLM-as-judge 打分
+    ├── judge.py               # LLM-as-judge 评分
     ├── eval.py                # 指标计算
     ├── check_dataset.py       # 评估集格式校验
-    ├── gen_eval_candidates.py     # 批量生成单跳题草稿
+    ├── gen_eval_candidates.py # 生成单跳题草稿
     └── gen_multihop_candidates.py # 生成多跳题草稿
 ```
 
-<!-- TODO 真实系统补：src/、data/corpus/、notebooks/ -->
+## 设计取舍
 
----
+1. **RAG 而非微调**：法条会更新，RAG 改数据即可，微调需重训。
+2. **检索与生成分离**：检索模型便宜、可离线；生成模型贵、需联网。分开后可独立替换。
+3. **改写不污染生成**：只在检索阶段使用改写后的查询。
+4. **不用 FAISS**：1563 条语料，numpy 全量矩阵乘法已是毫秒级，引入向量数据库属于过度工程。
+5. **自实现 BM25**：避免 jieba 在 Python 3.12 下的编译依赖，中文用字符 bigram。
+6. **保留负结果**：Reranker 实验失败仍保留代码与数据，便于后续复现与改进。
 
-## 8. 已知问题 / 路线图
+## 已知限制
 
-- [ ] 法规库增量更新
-- [ ] 引用校验从「字符串匹配」升级为「语义核对」
-- [ ] 把评估集扩到 1000 条
-- [ ] 加一个最小可用的 Web 界面
+- 评估集 60 条，其中 50 条由 LLM 生成后校准，非全人工标注
+- 答案正确率依赖 LLM-as-judge，存在系统性偏差
+- 语料仅覆盖 4 部法律，非全库
+- Citation P 偏低（0.49），模型倾向多引用
+- 未做并发压测，仅面向单用户小规模使用
 
----
+## 合规与免责
 
-## 9. 面试自检（自己问自己）
-
-- [ ] 为什么用 reranker，不用更大的 Top-K？
-- [ ] 评估集怎么保证不和训练/提示词泄漏？
-- [ ] 子问题拆解失败时，系统行为是什么？
-- [ ] 延迟和召回怎么权衡的，数字依据是什么？
-- [ ] 如果甲方要求「答案必须 100% 有出处」，你会怎么改？
+- 法条数据来自国家法律法规数据库（官方公开数据），仅用于学习研究
+- 引用条文请以官方原文为准
+- 本项目输出不构成法律意见，正式用途请咨询执业律师
+- 请勿提交 `.env` 或 API Key 到公开仓库
