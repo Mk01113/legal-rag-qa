@@ -41,7 +41,7 @@
 ### 第一次用
 
 ```powershell
-cd D:\deepseekharness\legal-rag-qa
+cd legal-rag-qa
 
 # 1. 配置 key：复制 .env.example 为 .env，填入 DEEPSEEK_API_KEY
 # 2. 跑一条试试
