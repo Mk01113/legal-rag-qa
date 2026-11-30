@@ -149,7 +149,6 @@ python scripts/generate.py --limit 1
 legal-rag-qa/
 ├── README.md
 ├── PROJECT_GUIDE.md           # 完整项目说明（原理、开发过程、取舍）
-├── GETTING_STARTED.md         # 详细上手清单
 ├── requirements.txt
 ├── .env.example
 ├── .vscode/                   # 调试 / 任务 / 扩展推荐

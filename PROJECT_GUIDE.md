@@ -103,7 +103,6 @@ python scripts\build_index.py --corpus data\corpus\laws_corpus.jsonl
 legal-rag-qa/
 ├── README.md                  # 项目说明 + 指标 + 消融
 ├── PROJECT_GUIDE.md           # 本文件
-├── GETTING_STARTED.md         # 保姆级上手清单
 ├── requirements.txt
 ├── .env.example               # API key 模板
 ├── .vscode/                   # 调试 / 任务 / 扩展推荐

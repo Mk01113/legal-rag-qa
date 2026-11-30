@@ -25,3 +25,6 @@ Thumbs.db
 # 运行产物
 runs/
 *.log
+
+# 个人操作手册（仅本地使用，不入库）
+GETTING_STARTED.md
